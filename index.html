@@ -1,0 +1,498 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>BookBarn — Mini Online Bookstore</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --brand:#d6336c; /* warm bookish accent */
+  --muted:#6b7280;
+  --card:#ffffff;
+  --bg1:#fffaf0;
+  --bg2:#f6f0ff;
+  --success:#10b981;
+}
+*{box-sizing:border-box;font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,"Helvetica Neue",Arial;}
+body{margin:0;background:linear-gradient(135deg,var(--bg1),var(--bg2));color:#111;}
+.topbar{background:linear-gradient(90deg,var(--brand),#ff7aa2);color:#fff;padding:12px 18px;display:flex;align-items:center;gap:12px;justify-content:space-between;position:sticky;top:0;z-index:20;box-shadow:0 2px 6px rgba(0,0,0,0.08)}
+.brand{display:flex;gap:12px;align-items:center}
+.logo{background:#fff;color:var(--brand);font-weight:800;padding:6px 10px;border-radius:6px}
+.searchbar{flex:1;max-width:640px;margin:0 18px;display:flex}
+.searchbar input{flex:1;padding:8px 12px;border-radius:8px 0 0 8px;border:none;outline:none}
+.searchbar button{padding:8px 12px;border-radius:0 8px 8px 0;border:none;background:#fff;color:var(--brand);font-weight:700;cursor:pointer}
+.nav-actions{display:flex;gap:8px;align-items:center}
+.nav-btn{background:transparent;border:1px solid rgba(255,255,255,0.12);color:#fff;padding:7px 10px;border-radius:8px;cursor:pointer}
+.count-badge{background:#fff;color:var(--brand);padding:2px 6px;border-radius:999px;font-weight:700;margin-left:6px;font-size:12px}
+
+.container{max-width:1100px;margin:18px auto;padding:0 16px}
+.grid{display:grid;grid-template-columns:260px 1fr;gap:18px}
+@media (max-width:900px){.grid{grid-template-columns:1fr}.searchbar{display:none}}
+
+.card{background:var(--card);padding:14px;border-radius:10px;box-shadow:0 1px 8px rgba(0,0,0,0.06)}
+.side{position:sticky;top:84px}
+.small{color:var(--muted);font-size:13px}
+.book-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+@media (max-width:1100px){.book-grid{grid-template-columns:repeat(2,1fr)}}
+@media (max-width:640px){.book-grid{grid-template-columns:1fr}}
+
+.book{background:var(--card);padding:12px;border-radius:10px;display:flex;flex-direction:column;gap:8px}
+.book img{width:100%;height:160px;object-fit:cover;border-radius:8px}
+.book h3{margin:0;font-size:16px}
+.price{font-weight:700;color:var(--brand)}
+.card-actions{display:flex;gap:8px;margin-top:auto}
+.btn{padding:8px 10px;border-radius:8px;border:none;cursor:pointer;font-weight:600}
+.btn-primary{background:var(--brand);color:#fff}
+.btn-ghost{background:transparent;border:1px solid #eee}
+
+.section-title{display:flex;justify-content:space-between;align-items:center;margin:8px 0 12px 0}
+.modal-backdrop{position:fixed;inset:0;background:rgba(2,6,23,0.45);display:none;align-items:center;justify-content:center;padding:16px;z-index:50}
+.modal{background:#fff;border-radius:12px;padding:18px;max-width:520px;width:100%;box-shadow:0 8px 30px rgba(0,0,0,0.25)}
+.form-row{display:flex;flex-direction:column;gap:6px;margin-bottom:10px}
+.form-row input,.form-row textarea, .form-row select{padding:8px;border-radius:8px;border:1px solid #e6e7eb}
+.muted{color:var(--muted);font-size:13px}
+.list-item{display:flex;align-items:center;gap:10px;padding:8px;border-radius:8px;border:1px solid #f3f4f6}
+.list-item img{width:56px;height:56px;object-fit:cover;border-radius:6px}
+footer{opacity:0.9;color:var(--muted);text-align:center;padding:18px 8px;margin-top:18px}
+.hidden{display:none}
+.tag{background:#fff2f6;color:var(--brand);padding:4px 8px;border-radius:999px;font-weight:600;font-size:12px}
+.alert{padding:10px;border-radius:8px;margin-bottom:12px}
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">
+    <div class="logo">BookBarn</div>
+    <div class="small">A warm mini bookstore</div>
+  </div>
+
+  <div class="searchbar">
+    <input id="searchInput" placeholder="Search by title, author, or category..." />
+    <button onclick="searchBooks()">Search</button>
+  </div>
+
+  <div class="nav-actions">
+    <button class="nav-btn" onclick="showSection('home')">Home</button>
+    <button class="nav-btn" onclick="showSection('catalog')">Books</button>
+    <button class="nav-btn" onclick="showSection('cart')">Cart <span id="cartCount" class="count-badge">0</span></button>
+    <button class="nav-btn" onclick="showWishlist()">Wishlist <span id="wishCount" class="count-badge">0</span></button>
+    <button id="authBtn" class="nav-btn" onclick="openAuth()">Login / Register</button>
+    <button id="userBtn" class="nav-btn hidden" onclick="toggleUserMenu()">Hi, <span id="userName">User</span></button>
+  </div>
+</header>
+
+<main class="container">
+  <div id="notice" class="card alert hidden"></div>
+
+  <div class="grid">
+    <aside class="side">
+      <div class="card">
+        <h4>Genres</h4>
+        <div class="small">Filter by</div>
+        <div style="margin-top:10px;display:flex;flex-wrap:wrap;gap:8px">
+          <button class="tag" onclick="filterGenre('All')">All</button>
+          <button class="tag" onclick="filterGenre('Fiction')">Fiction</button>
+          <button class="tag" onclick="filterGenre('Non-Fiction')">Non-Fiction</button>
+          <button class="tag" onclick="filterGenre('Sci-Fi')">Sci-Fi</button>
+          <button class="tag" onclick="filterGenre('Children')">Children</button>
+        </div>
+      </div>
+
+      <div class="card" style="margin-top:12px">
+        <h4>Reports</h4>
+        <div class="small">Export CSV for assignment</div>
+        <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap">
+          <button class="btn btn-ghost" onclick="exportCSV('orders')">Export Orders</button>
+          <button class="btn btn-ghost" onclick="exportCSV('messages')">Export Messages</button>
+        </div>
+      </div>
+
+      <div class="card" style="margin-top:12px">
+        <h4>Contact</h4>
+        <div class="small">Message us</div>
+        <input id="cc_name" placeholder="Your name" />
+        <input id="cc_email" placeholder="Your email" style="margin-top:8px" />
+        <textarea id="cc_msg" placeholder="Message" style="margin-top:8px"></textarea>
+        <div style="margin-top:8px;display:flex;gap:8px">
+          <button class="btn btn-primary" onclick="sendCustomerCare()">Send</button>
+          <button class="btn btn-ghost" onclick="viewMessages()">View</button>
+        </div>
+      </div>
+    </aside>
+
+    <section>
+      <!-- HOME -->
+      <div id="home" class="card">
+        <div style="display:flex;gap:12px;align-items:center;justify-content:space-between">
+          <div>
+            <h2 style="margin:0">Welcome to BookBarn</h2>
+            <div class="small" style="margin-top:8px">A cozy demo bookstore for your assignment — client-side only.</div>
+          </div>
+          <img src="https://images.unsplash.com/photo-1524995997946-a1c2e315a42f?q=80&w=1200&auto=format&fit=crop&ixlib=rb-4.0.3&s=3f9b8d8b1e9b" alt="books" style="height:110px;border-radius:8px;object-fit:cover">
+        </div>
+
+        <div style="display:flex;gap:12px;margin-top:14px;flex-wrap:wrap">
+          <div class="card" style="flex:1;min-width:220px">
+            <h4 style="margin:0">Quick Actions</h4>
+            <div class="small" style="margin-top:8px">Showcase these during demo</div>
+            <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap">
+              <button class="btn btn-primary" onclick="showSection('catalog')">Browse Books</button>
+              <button class="btn btn-ghost" onclick="showWishlist()">Open Wishlist</button>
+              <button class="btn btn-ghost" onclick="showSection('cart')">View Cart</button>
+            </div>
+          </div>
+
+          <div class="card" style="flex:1;min-width:220px">
+            <h4 style="margin:0">Assignment Tips</h4>
+            <ul style="margin-top:8px;padding-left:18px">
+              <li class="small">Take screenshots of flows: register → wishlist → cart → order → export CSV.</li>
+              <li class="small">All data is stored in localStorage (no server).</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+
+      <!-- CATALOG -->
+      <div id="catalog" class="card" style="margin-top:14px">
+        <div class="section-title">
+          <div>
+            <h3 style="margin:0">Book Catalog</h3>
+            <div class="small">Click a book to add to cart, wishlist or review</div>
+          </div>
+
+          <div>
+            <select id="sortSelect" onchange="applySort()">
+              <option value="default">Sort — Default</option>
+              <option value="price-asc">Price: Low → High</option>
+              <option value="price-desc">Price: High → Low</option>
+              <option value="rating-desc">Rating: High → Low</option>
+            </select>
+          </div>
+        </div>
+
+        <div id="booksGrid" class="book-grid"></div>
+      </div>
+
+      <!-- CART -->
+      <div id="cart" class="card hidden" style="margin-top:14px">
+        <div class="section-title"><h3 style="margin:0">Shopping Cart</h3><div class="small">Items ready to purchase</div></div>
+        <div id="cartList"></div>
+        <div style="margin-top:12px" id="cartFooter" class="hidden">
+          <div style="display:flex;justify-content:space-between;align-items:center">
+            <div class="small">Total:</div>
+            <div style="font-weight:800" id="cartTotal">₹0</div>
+          </div>
+          <div style="margin-top:10px;display:flex;gap:8px;justify-content:flex-end">
+            <button class="btn btn-ghost" onclick="clearCart()">Clear</button>
+            <button class="btn btn-primary" onclick="placeOrder()">Place Order</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- WISHLIST -->
+      <div id="wishlist" class="card hidden" style="margin-top:14px">
+        <h3 style="margin:0">Wishlist</h3>
+        <div id="wishlistList"></div>
+      </div>
+
+      <!-- ORDERS -->
+      <div id="orders" class="card hidden" style="margin-top:14px">
+        <h3 style="margin:0">Orders</h3>
+        <div id="ordersList"></div>
+      </div>
+
+      <!-- MESSAGES -->
+      <div id="messages" class="card hidden" style="margin-top:14px">
+        <h3 style="margin:0">Customer Messages</h3>
+        <div id="messagesList"></div>
+      </div>
+
+    </section>
+  </div>
+
+  <footer>Built for Assignment • Client-side demo • Data in localStorage</footer>
+</main>
+
+<!-- AUTH MODAL -->
+<div id="modalAuth" class="modal-backdrop" onclick="closeModal(event)">
+  <div class="modal" onclick="event.stopPropagation()">
+    <h3 id="modalTitle">Login</h3>
+    <div id="authForms">
+      <div id="loginForm">
+        <div class="form-row"><label>Email</label><input id="login_email" placeholder="you@example.com"></div>
+        <div class="form-row"><label>Password</label><input id="login_pass" type="password"></div>
+        <div style="display:flex;gap:8px;justify-content:flex-end">
+          <button class="btn btn-ghost" onclick="showRegister()">Register</button>
+          <button class="btn btn-primary" onclick="doLogin()">Login</button>
+        </div>
+      </div>
+
+      <div id="registerForm" class="hidden">
+        <div class="form-row"><label>Full name</label><input id="reg_name" placeholder="Your name"></div>
+        <div class="form-row"><label>Email</label><input id="reg_email"></div>
+        <div class="form-row"><label>Password (min 6 + digit)</label><input id="reg_pass" type="password"></div>
+        <div style="display:flex;gap:8px;justify-content:flex-end">
+          <button class="btn btn-ghost" onclick="showLogin()">Have account? Login</button>
+          <button class="btn btn-primary" onclick="doRegister()">Register</button>
+        </div>
+      </div>
+    </div>
+    <div class="muted" style="margin-top:10px">Demo only — data stored locally in browser.</div>
+  </div>
+</div>
+
+<!-- REVIEW MODAL -->
+<div id="modalReview" class="modal-backdrop" onclick="closeModal(event)">
+  <div class="modal" onclick="event.stopPropagation()">
+    <h3>Add a Review</h3>
+    <div class="form-row"><label>Book</label><input id="rev_book" readonly></div>
+    <div class="form-row"><label>Your</label><input id="rev_user" readonly></div>
+    <div class="form-row"><label>Rating</label><select id="rev_rating"><option>5</option><option>4</option><option>3</option><option>2</option><option>1</option></select></div>
+    <div class="form-row"><label>Review</label><textarea id="rev_text"></textarea></div>
+    <div style="display:flex;justify-content:flex-end;gap:8px"><button class="btn btn-ghost" onclick="closeAllModals()">Cancel</button><button class="btn btn-primary" onclick="submitReview()">Submit</button></div>
+  </div>
+</div>
+
+<script>
+/* ===== Data & Storage keys ===== */
+const SAMPLE_BOOKS = [
+  { id:1, title:"The Little Prince", author:"Antoine de Saint-Exupéry", price:299, rating:4.7, genre:"Children", img:"https://images.unsplash.com/photo-1526318472351-c75fcf0700f9?q=80&w=800&auto=format&fit=crop&ixlib=rb-4.0.3&s=9f5a6da2f6fbc", reviews:[] },
+  { id:2, title:"Atomic Habits", author:"James Clear", price:449, rating:4.5, genre:"Non-Fiction", img:"https://images.unsplash.com/photo-1512820790803-83ca734da794?q=80&w=800&auto=format&fit=crop&ixlib=rb-4.0.3&s=4b8f6c6a2a1b", reviews:[] },
+  { id:3, title:"Dune", author:"Frank Herbert", price:599, rating:4.6, genre:"Sci-Fi", img:"https://images.unsplash.com/photo-1516979187457-637abb4f9353?q=80&w=800&auto=format&fit=crop&ixlib=rb-4.0.3&s=2b3c6f7b8a9c", reviews:[] },
+  { id:4, title:"Sapiens", author:"Yuval Noah Harari", price:499, rating:4.4, genre:"Non-Fiction", img:"https://images.unsplash.com/photo-1519681393784-d120267933ba?q=80&w=800&auto=format&fit=crop&ixlib=rb-4.0.3&s=5d7b9c3f6e", reviews:[] },
+  { id:5, title:"Goodnight Moon", author:"Margaret Wise Brown", price:199, rating:4.3, genre:"Children", img:"https://images.unsplash.com/photo-1524995997946-a1c2e315a42f?q=80&w=800&auto=format&fit=crop&ixlib=rb-4.0.3&s=3f9b8d8b1e9b", reviews:[] },
+  { id:6, title:"The Alchemist", author:"Paulo Coelho", price:349, rating:4.2, genre:"Fiction", img:"https://images.unsplash.com/photo-1519681393784-d120267933ba?q=80&w=800&auto=format&fit=crop&ixlib=rb-4.0.3&s=5d7b9c3f6e", reviews:[] }
+];
+
+const LS = { books:'bb_books', users:'bb_users', current:'bb_current', cart:'bb_cart', wishlist:'bb_wishlist', orders:'bb_orders', messages:'bb_messages' };
+
+function initStorage(){
+  if(!localStorage.getItem(LS.books)) localStorage.setItem(LS.books, JSON.stringify(SAMPLE_BOOKS));
+  if(!localStorage.getItem(LS.users)) localStorage.setItem(LS.users, JSON.stringify([]));
+  if(!localStorage.getItem(LS.cart)) localStorage.setItem(LS.cart, JSON.stringify([]));
+  if(!localStorage.getItem(LS.wishlist)) localStorage.setItem(LS.wishlist, JSON.stringify([]));
+  if(!localStorage.getItem(LS.orders)) localStorage.setItem(LS.orders, JSON.stringify([]));
+  if(!localStorage.getItem(LS.messages)) localStorage.setItem(LS.messages, JSON.stringify([]));
+}
+initStorage();
+
+/* ===== Helpers ===== */
+const $ = id => document.getElementById(id);
+function load(k){ try{return JSON.parse(localStorage.getItem(k)||'null'); }catch(e){return null;} }
+function save(k,v){ localStorage.setItem(k, JSON.stringify(v)); }
+function toast(msg, ok=true){
+  const n = $('notice'); n.innerText = msg; n.style.display='block';
+  n.style.borderLeft = ok ? '6px solid var(--success)' : '6px solid #f43f5e';
+  setTimeout(()=> n.classList.add('hidden'), 2000);
+  setTimeout(()=>{ n.style.display='none'; n.classList.remove('hidden'); }, 2000);
+}
+
+/* ===== Render Books ===== */
+let BOOKS = load(LS.books) || SAMPLE_BOOKS;
+let GENRE='All', SORT='default';
+
+function renderBooks(list=BOOKS){
+  const grid = $('booksGrid'); grid.innerHTML='';
+  let items = list.filter(b => GENRE==='All' || b.genre===GENRE);
+  if(SORT==='price-asc') items.sort((a,b)=>a.price-b.price);
+  if(SORT==='price-desc') items.sort((a,b)=>b.price-a.price);
+  if(SORT==='rating-desc') items.sort((a,b)=>b.rating-b.rating);
+  items.forEach(b=>{
+    const div = document.createElement('div'); div.className='book';
+    div.innerHTML = `
+      <img src="${b.img}" alt="${b.title}">
+      <h3>${b.title}</h3>
+      <div class="small">${b.author} • ${b.genre} • ⭐ ${b.rating.toFixed(1)}</div>
+      <div class="price">₹ ${b.price}</div>
+      <div class="card-actions">
+        <button class="btn btn-primary" onclick="addToCart(${b.id})">Add to Cart</button>
+        <button class="btn btn-ghost" onclick="toggleWishlist(${b.id})">Wishlist</button>
+        <button class="btn btn-ghost" onclick="openReview(${b.id})">Review</button>
+      </div>
+      <div style="margin-top:8px;font-size:13px">${b.reviews.length} review(s)</div>
+    `;
+    grid.appendChild(div);
+  });
+  updateCounts();
+}
+
+/* ===== Navigation & Filters ===== */
+function showSection(id){
+  ['home','catalog','cart','wishlist','orders','messages'].forEach(s=>{
+    const el = $(s); if(el) el.classList.toggle('hidden', s!==id);
+  });
+  if(id==='catalog') renderBooks();
+  if(id==='cart') renderCart();
+  if(id==='wishlist') renderWishlist();
+  if(id==='orders') renderOrders();
+}
+function filterGenre(g){ GENRE=g; showSection('catalog'); }
+function applySort(){ SORT = $('sortSelect').value; renderBooks(); }
+function searchBooks(){ const term = $('searchInput').value.trim().toLowerCase(); if(!term) return renderBooks(); const results = BOOKS.filter(b => b.title.toLowerCase().includes(term) || b.author.toLowerCase().includes(term) || b.genre.toLowerCase().includes(term)); renderBooks(results); }
+
+/* ===== Wishlist ===== */
+function getWishlist(){ return load(LS.wishlist) || []; }
+function toggleWishlist(id){
+  const w = getWishlist(); const idx = w.indexOf(id);
+  if(idx===-1) w.push(id); else w.splice(idx,1);
+  save(LS.wishlist, w); renderWishlist(); updateCounts();
+  toast(idx===-1 ? 'Added to wishlist' : 'Removed from wishlist');
+}
+function renderWishlist(){
+  showSection('wishlist');
+  const list = getWishlist().map(id=> BOOKS.find(b=>b.id===id)).filter(Boolean);
+  const container = $('wishlistList'); container.innerHTML='';
+  if(!list.length){ container.innerHTML = '<div class="muted">Wishlist is empty</div>'; return; }
+  list.forEach(b=>{
+    const d = document.createElement('div'); d.className='list-item'; d.style.marginTop='8px';
+    d.innerHTML = `<img src="${b.img}" /><div style="flex:1"><div style="font-weight:700">${b.title}</div><div class="small">₹ ${b.price}</div></div>
+      <div style="display:flex;flex-direction:column;gap:6px">
+        <button class="btn btn-primary" onclick="addToCart(${b.id})">Add to Cart</button>
+        <button class="btn btn-ghost" onclick="toggleWishlist(${b.id})">Remove</button>
+      </div>`;
+    container.appendChild(d);
+  });
+}
+
+/* ===== Cart & Orders ===== */
+function getCart(){ return load(LS.cart) || []; }
+function addToCart(id){
+  const cur = load(LS.current);
+  if(!cur){ openAuth(); toast('Please login to add to cart', false); return; }
+  const cart = getCart(); const item = cart.find(x=>x.id===id);
+  if(item) item.qty += 1; else cart.push({ id, qty:1 });
+  save(LS.cart, cart);
+  toast('Added to cart');
+  renderCart(); updateCounts();
+}
+function renderCart(){
+  showSection('cart');
+  const cart = getCart();
+  const container = $('cartList'); container.innerHTML='';
+  if(!cart.length){ container.innerHTML='<div class="muted">Cart is empty</div>'; $('cartFooter').classList.add('hidden'); return; }
+  let total=0;
+  cart.forEach(ci=>{
+    const book = BOOKS.find(b=>b.id===ci.id);
+    const line = document.createElement('div'); line.className='list-item'; line.style.marginTop='8px';
+    total += book.price * ci.qty;
+    line.innerHTML = `<img src="${book.img}" /><div style="flex:1"><div style="font-weight:700">${book.title}</div><div class="small">₹ ${book.price} • Qty: <input type="number" min="1" value="${ci.qty}" style="width:60px" onchange="updateQty(${ci.id}, this.value)"/></div></div>
+      <div style="display:flex;flex-direction:column;gap:6px"><div style="font-weight:700">₹ ${book.price * ci.qty}</div><button class="btn btn-ghost" onclick="removeFromCart(${ci.id})">Remove</button></div>`;
+    container.appendChild(line);
+  });
+  $('cartTotal').innerText = `₹ ${total}`;
+  $('cartFooter').classList.remove('hidden');
+}
+function updateQty(id, v){ const cart = getCart(); const item = cart.find(c=>c.id===id); if(item){ item.qty = Math.max(1, Number(v)); save(LS.cart, cart); renderCart(); } }
+function removeFromCart(id){ let cart = getCart(); cart = cart.filter(c=>c.id!==id); save(LS.cart, cart); renderCart(); updateCounts(); }
+function clearCart(){ if(!confirm('Clear cart?')) return; save(LS.cart, []); renderCart(); updateCounts(); }
+function placeOrder(){
+  const cur = load(LS.current); if(!cur){ openAuth(); toast('Login to place order', false); return; }
+  const cart = getCart(); if(!cart.length){ toast('Cart is empty', false); return; }
+  const orders = load(LS.orders) || [];
+  const items = cart.map(ci => { const b = BOOKS.find(x=>x.id===ci.id); return { id:ci.id, title:b.title, price:b.price, qty:ci.qty }; });
+  const order = { id:Date.now(), userId:cur.id, userName:cur.name, items, total: items.reduce((s,i)=>s+i.price*i.qty,0), date:new Date().toISOString() };
+  orders.unshift(order); save(LS.orders, orders);
+  save(LS.cart, []); renderCart(); updateCounts(); toast('Order placed successfully ✅');
+  renderOrders();
+}
+function renderOrders(){
+  showSection('orders');
+  const orders = load(LS.orders) || [];
+  const container = $('ordersList'); container.innerHTML='';
+  if(!orders.length){ container.innerHTML = '<div class="muted">No orders yet</div>'; return; }
+  orders.forEach(o=>{
+    const d = document.createElement('div'); d.className='list-item'; d.style.marginTop='8px';
+    d.innerHTML = `<div style="flex:1"><div style="font-weight:700">Order • ${o.userName}</div><div class="muted small">${new Date(o.date).toLocaleString()}</div><div style="margin-top:6px">Total: ₹ ${o.total}</div></div><div><button class="btn btn-ghost" onclick="downloadOrder(${o.id})">Download</button></div>`;
+    container.appendChild(d);
+  });
+}
+function downloadOrder(id){
+  const orders = load(LS.orders) || []; const o = orders.find(x=>x.id===id); if(!o) return;
+  const text = `Order ID: ${o.id}\nName: ${o.userName}\nDate: ${o.date}\nTotal: ₹ ${o.total}\nItems:\n` + o.items.map(i=>`- ${i.title} x${i.qty} = ₹ ${i.price * i.qty}`).join('\n');
+  const blob = new Blob([text], { type:'text/plain' }); const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href=url; a.download=`order-${o.id}.txt`; a.click(); URL.revokeObjectURL(url);
+}
+
+/* ===== Auth (register/login) ===== */
+function openAuth(){ $('modalAuth').style.display='flex'; showLogin(); }
+function closeAllModals(){ document.querySelectorAll('.modal-backdrop').forEach(m=>m.style.display='none'); }
+function closeModal(e){ if(e.target.classList.contains('modal-backdrop')) closeAllModals(); }
+function showLogin(){ $('modalTitle').innerText='Login'; $('loginForm').classList.remove('hidden'); $('registerForm').classList.add('hidden'); }
+function showRegister(){ $('modalTitle').innerText='Register'; $('loginForm').classList.add('hidden'); $('registerForm').classList.remove('hidden'); }
+function isValidEmail(em){ return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em); }
+function isValidPassword(pw){ return /(?=.{6,})(?=.*\d)/.test(pw); }
+
+function doRegister(){
+  const name = $('reg_name').value.trim(), email=$('reg_email').value.trim(), pass=$('reg_pass').value;
+  if(!name){ toast('Name required', false); return; }
+  if(!isValidEmail(email)){ toast('Invalid email', false); return; }
+  if(!isValidPassword(pass)){ toast('Password min 6 + digit', false); return; }
+  const users = load(LS.users) || [];
+  if(users.find(u=>u.email===email)){ toast('Email already registered', false); return; }
+  const user = { id:Date.now(), name, email, pass };
+  users.push(user); save(LS.users, users);
+  save(LS.current, { id:user.id, name:user.name, email:user.email });
+  closeAllModals(); updateAuthUI(); toast('Registered & logged in ✅');
+}
+function doLogin(){
+  const email=$('login_email').value.trim(), pass=$('login_pass').value;
+  const users = load(LS.users) || []; const found = users.find(u=>u.email===email && u.pass===pass);
+  if(!found){ toast('Invalid credentials', false); return; }
+  save(LS.current, { id:found.id, name:found.name, email:found.email });
+  closeAllModals(); updateAuthUI(); toast('Logged in ✅');
+}
+function logout(){ localStorage.removeItem(LS.current); updateAuthUI(); toast('Logged out'); }
+function updateAuthUI(){
+  const cur = load(LS.current);
+  if(cur){ $('authBtn').classList.add('hidden'); $('userBtn').classList.remove('hidden'); $('userName').innerText = cur.name.split(' ')[0]; }
+  else{ $('authBtn').classList.remove('hidden'); $('userBtn').classList.add('hidden'); }
+}
+
+/* ===== Reviews ===== */
+let REVIEW_TARGET = null;
+function openReview(id){
+  const cur = load(LS.current); if(!cur){ openAuth(); toast('Login to post review', false); return; }
+  REVIEW_TARGET = id; const b = BOOKS.find(x=>x.id===id); $('rev_book').value=b.title; $('rev_user').value=cur.name; $('rev_rating').value='5'; $('rev_text').value=''; $('modalReview').style.display='flex';
+}
+function submitReview(){
+  const rating = Number($('rev_rating').value), text = $('rev_text').value.trim();
+  if(!text){ toast('Write a review text', false); return; }
+  const books = load(LS.books) || BOOKS; const idx = books.findIndex(b=>b.id===REVIEW_TARGET); if(idx<0) return;
+  books[idx].reviews.unshift({ user: $('rev_user').value, rating, text, date:new Date().toISOString() });
+  save(LS.books, books); BOOKS = books; closeAllModals(); renderBooks(); toast('Review submitted — thanks!');
+}
+
+/* ===== Customer care ===== */
+function sendCustomerCare(){ const name=$('cc_name').value.trim(), email=$('cc_email').value.trim(), msg=$('cc_msg').value.trim(); if(!name||!isValidEmail(email)||!msg){ toast('Please fill name, valid email and message', false); return; } const msgs = load(LS.messages)||[]; msgs.unshift({ id:Date.now(), name, email, msg, date:new Date().toISOString() }); save(LS.messages, msgs); $('cc_name').value=''; $('cc_email').value=''; $('cc_msg').value=''; toast('Message sent — simulated response'); }
+function viewMessages(){ showSection('messages'); renderMessages(); }
+function renderMessages(){ const msgs = load(LS.messages)||[]; const cont = $('messagesList'); cont.innerHTML=''; if(!msgs.length){ cont.innerHTML='<div class="muted">No messages</div>'; return; } msgs.forEach(m=>{ const d=document.createElement('div'); d.className='list-item'; d.style.marginTop='8px'; d.innerHTML = `<div style="flex:1"><div style="font-weight:700">${m.name} <span class="small">(${m.email})</span></div><div class="muted small">${new Date(m.date).toLocaleString()}</div><div style="margin-top:6px">${m.msg}</div></div><div><button class="btn btn-ghost" onclick="deleteMessage(${m.id})">Delete</button></div>`; cont.appendChild(d); }); }
+function deleteMessage(id){ let msgs = load(LS.messages)||[]; msgs = msgs.filter(m=>m.id!==id); save(LS.messages,msgs); renderMessages(); toast('Message deleted'); }
+
+/* ===== Export CSV ===== */
+function exportCSV(type){
+  let arr = [];
+  if(type==='orders'){ arr = load(LS.orders)||[]; arr = arr.map(o=>({ id:o.id, user:o.userName, total:o.total, date:o.date })); }
+  else if(type==='messages'){ arr = load(LS.messages)||[]; arr = arr.map(m=>({ id:m.id, name:m.name, email:m.email, msg:m.msg, date:m.date })); }
+  if(!arr.length){ toast('No data to export', false); return; }
+  const header = Object.keys(arr[0]);
+  const csv = [header.join(','), ...arr.map(r=> header.map(h=>`"${String(r[h]||'')}"`).join(',')).join('\n')].join('\n');
+  const blob = new Blob([csv], { type:'text/csv' }); const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href=url; a.download=`${type}-${new Date().toISOString()}.csv`; a.click(); URL.revokeObjectURL(url);
+}
+
+/* ===== Misc ===== */
+function updateCounts(){ $('wishCount').innerText = String((load(LS.wishlist)||[]).length); $('cartCount').innerText = String((load(LS.cart)||[]).length); }
+function toggleUserMenu(){ const cur = load(LS.current); if(!cur){ openAuth(); return; } if(confirm('Logout?')) logout(); }
+function deleteAllDemo(){ if(!confirm('Clear demo data?')) return; localStorage.clear(); initStorage(); BOOKS = load(LS.books); renderBooks(); updateAuthUI(); updateCounts(); toast('Demo cleared'); }
+
+/* ===== Init on load ===== */
+BOOKS = load(LS.books) || SAMPLE_BOOKS;
+renderBooks();
+updateAuthUI();
+updateCounts();
+renderCart();
+renderOrders();
+
+</script>
+</body>
+</html>
